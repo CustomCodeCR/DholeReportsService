@@ -42,6 +42,21 @@ public sealed class QuoteGroupPdfHtmlTests
     }
 
     [TestMethod]
+    public void AllInIndexUsesCanonicalCommercialLineAndHidesIndividualFreight()
+    {
+        var option = Option("A", "MSC", "6800") with
+        {
+            DataJson = """{"rate":{"quoteNumber":"QUO-00000-000600-A","carrier":"MSC","total":"USD 7,500.00","useAllInPresentation":true},"items":[{"description":"ALL IN","lineTotal":"USD 7,500.00"}]}"""
+        };
+        var html = PricingQuoteGroupHtmlBuilder.Build(Parent, [option, Option("B", "MAERSK", "6000")]);
+        StringAssert.Contains(html, "ALL IN</span>");
+        StringAssert.Contains(html, "USD 7,500.00</strong>");
+        StringAssert.Contains(html, "Ocean Freight (OF)");
+        StringAssert.Contains(html, "USD 6000");
+        Assert.IsFalse(html.Contains("USD 6800", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void EscapesIndexTextWithoutDroppingCommercialTemplateFormatting()
     {
         var unsafeOption = Option("A", "<script>alert(1)</script>", "6800");

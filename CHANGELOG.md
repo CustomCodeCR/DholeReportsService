@@ -1,3 +1,7 @@
+## [1.8.2] - 2026-11-30
+
+- PATCH: el índice MultiQUO usa el concepto y subtotal ALL IN de la proyección comercial de Pricing cuando corresponde, sin exponer el Ocean Freight individual ni recalcular divisas. CI y staging pendientes.
+
 ## [1.8.1] - 2026-11-17 (PDF: tiempo aproximado de tránsito)
 
 - PATCH DH-20261117-QUOTE-TRANSIT-APPROX-196: los PDF de cotizaciones FCL/LCL individuales y MultiQUO indican «Tiempo aproximado de tránsito» y «38 días aprox.»; no cambian los días persistidos ni la lógica comercial.
