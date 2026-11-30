@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.2] - 2026-11-30
+
+- PATCH: el índice MultiQUO usa el concepto y subtotal ALL IN de la proyección comercial de Pricing cuando corresponde, sin exponer el Ocean Freight individual ni recalcular divisas. CI y staging pendientes.
+
 ## [1.8.1] - 2026-11-17 (PDF: tiempo aproximado de tránsito)
 
 - PATCH DH-20261117-QUOTE-TRANSIT-APPROX-196: backport de la corrección de Reports desde develop a master, sin incorporar otras funcionalidades no promovidas de develop.
