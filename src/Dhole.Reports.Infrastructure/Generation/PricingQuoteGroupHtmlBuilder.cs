@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Dhole.Reports.Infrastructure.Generation;
@@ -27,6 +28,29 @@ public static partial class PricingQuoteGroupHtmlBuilder
 
     [GeneratedRegex(@"^QUO-[0-9]{5}-[0-9]{6}-([A-Z]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex AlternativeNumberRegex();
+
+    // Reuse Pricing's canonical grouped line; do not recalculate amounts,
+    // convert currencies or expose the individual freight on an ALL IN option.
+    private static (string Label, string Value) CommercialIndexPrice(GroupedPricingQuoteRenderItem item)
+    {
+        using var document = JsonDocument.Parse(item.DataJson);
+        var root = document.RootElement;
+        if (root.TryGetProperty("rate", out var rate))
+        {
+            if (rate.TryGetProperty("useAllInPresentation", out var allIn) && allIn.ValueKind == JsonValueKind.True)
+            {
+                if (root.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array
+                    && items.GetArrayLength() == 1
+                    && items[0].TryGetProperty("lineTotal", out var total)
+                    && total.ValueKind == JsonValueKind.String)
+                    return ("ALL IN", total.GetString() ?? "Ver detalle");
+                return ("ALL IN", "Ver detalle");
+            }
+            if (rate.TryGetProperty("allInFallbackToDetails", out var fallback) && fallback.ValueKind == JsonValueKind.True)
+                return ("Totales por moneda", "Ver detalle");
+        }
+        return ("Ocean Freight (OF)", $"{item.Currency} {item.OfAmount}");
+    }
 
     public static string Build(string parentQuoteNumber, IReadOnlyList<GroupedPricingQuoteRenderItem> alternatives)
     {
@@ -99,12 +123,13 @@ public static partial class PricingQuoteGroupHtmlBuilder
         output.Append("<div class=\"quote-group-hero\"><p class=\"eyebrow\">Grupo Castro Fallas · Cotización marítima</p>");
         output.Append("<h1>Opciones de transporte</h1><p class=\"quote-number\">")
             .Append(Encode(parentQuoteNumber)).Append("</p>");
-        output.Append("<p class=\"intro\">Compare rutas, navieras y Ocean Freight. Cada alternativa abre su cotización comercial completa dentro de este documento.</p></div>");
+        output.Append("<p class=\"intro\">Compare rutas, navieras y el valor comercial (ALL IN u Ocean Freight). Cada alternativa abre su cotización comercial completa dentro de este documento.</p></div>");
         output.Append("<div class=\"quote-group-heading\"><strong>Índice de subcotizaciones</strong><span class=\"quote-group-count\">")
             .Append(prepared.Count).Append(" opciones</span></div>");
         for (var index = 0; index < prepared.Count; index++)
         {
             var (item, suffix, _) = prepared[index];
+            var (priceLabel, price) = CommercialIndexPrice(item);
             output.Append("<a class=\"quote-group-card\" href=\"#quo-option-").Append(suffix).Append("\">")
                 .Append("<div class=\"quote-group-card-head\"><div><span class=\"quote-group-card-index\">")
                 .Append((index + 1).ToString("00")).Append("</span><span class=\"quote-group-card-number\">")
@@ -112,9 +137,10 @@ public static partial class PricingQuoteGroupHtmlBuilder
                 .Append("<p class=\"quote-group-card-route\">").Append(Encode(item.Route)).Append("</p>")
                 .Append("<div class=\"quote-group-card-meta\"><div class=\"quote-group-card-meta-item\"><span class=\"quote-group-card-meta-label\">Naviera</span>")
                 .Append("<strong class=\"quote-group-card-meta-value\">").Append(Encode(item.Carrier)).Append("</strong></div>")
-                .Append("<div class=\"quote-group-card-meta-item\"><span class=\"quote-group-card-meta-label\">Ocean Freight (OF)</span>")
+                .Append("<div class=\"quote-group-card-meta-item\"><span class=\"quote-group-card-meta-label\">")
+                .Append(Encode(priceLabel)).Append("</span>")
                 .Append("<strong class=\"quote-group-card-meta-value quote-group-card-of\">")
-                .Append(Encode(item.Currency)).Append(' ').Append(Encode(item.OfAmount))
+                .Append(Encode(price))
                 .Append("</strong></div></div></a>");
         }
         output.Append("</section>");
