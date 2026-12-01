@@ -1,3 +1,7 @@
+## [1.8.3] - 2026-12-01
+
+- Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Build and validate both images before replacing the worker or API; retain ASP.NET runtime verification. Preserve existing health and migration checks, and record end-to-end 300-second SLO including runner queue when available.
+
 ## [1.8.2] - 2026-11-30
 
 - PATCH: el índice MultiQUO usa el concepto y subtotal ALL IN de la proyección comercial de Pricing cuando corresponde, sin exponer el Ocean Freight individual ni recalcular divisas. CI y staging pendientes.
