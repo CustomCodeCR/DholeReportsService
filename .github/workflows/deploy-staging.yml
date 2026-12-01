@@ -3,13 +3,15 @@ name: Deploy Dhole Reports - Staging
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
   packages: read
 concurrency:
-  group: dhole-reports-staging
+  group: dhole-reports-staging-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 env:
   DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
@@ -19,7 +21,44 @@ env:
   DHOLE_NETWORK: dhole-staging
   COMPOSE_PROJECT: dhole-staging
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and validate Reports worker
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA_TAG="${GITHUB_SHA::12}"
+          docker build --pull --no-cache="$DHOLE_REFRESH_BASE_IMAGES" --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Reports.Workers/Dockerfile -t dhole/reports-workers:staging -t "dhole/reports-workers:staging-$SHA_TAG" .
+          docker run --rm --entrypoint dotnet dhole/reports-workers:staging --list-runtimes | tee "$RUNNER_TEMP/reports-worker-runtimes-staging.txt"
+          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' "$RUNNER_TEMP/reports-worker-runtimes-staging.txt"
+      - name: Build Reports API
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA_TAG="${GITHUB_SHA::12}"
+          docker build --pull --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Reports.Api/Dockerfile -t dhole/reports-api:staging -t "dhole/reports-api:staging-$SHA_TAG" .
+      - name: Export exact staging images
+        run: |
+          set -euo pipefail
+          mkdir -p image-bundle
+          docker save "dhole/reports-api:staging-${GITHUB_SHA::12}" "dhole/reports-workers:staging-${GITHUB_SHA::12}" | gzip -1 > image-bundle/images.tar.gz
+          (cd image-bundle && sha256sum images.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
   deploy:
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    needs: build
     runs-on: dhole-staging
     steps:
       - name: Acquire host deployment lease (shared)
@@ -79,24 +118,25 @@ jobs:
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config -q
-      - name: Build and validate Reports worker
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download exact image
+        uses: actions/download-artifact@v4
+        timeout-minutes: 2
+        with:
+          name: reports-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle
+      - name: Load verified staging images
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          SHA_TAG="${GITHUB_SHA::12}"
-          docker build --pull="$DHOLE_REFRESH_BASE_IMAGES" --no-cache="$DHOLE_REFRESH_BASE_IMAGES" --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Reports.Workers/Dockerfile -t dhole/reports-workers:staging -t "dhole/reports-workers:staging-$SHA_TAG" .
-          docker run --rm --entrypoint dotnet dhole/reports-workers:staging --list-runtimes | tee "$RUNNER_TEMP/reports-worker-runtimes-staging.txt"
-          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' "$RUNNER_TEMP/reports-worker-runtimes-staging.txt"
-      - name: Build Reports API
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
-          set -euo pipefail
-          SHA_TAG="${GITHUB_SHA::12}"
-          docker build --pull="$DHOLE_REFRESH_BASE_IMAGES" --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Reports.Api/Dockerfile -t dhole/reports-api:staging -t "dhole/reports-api:staging-$SHA_TAG" .
+          (cd image-bundle && sha256sum -c SHA256SUMS)
+          docker load -i image-bundle/images.tar.gz
+          for image in dhole/reports-api dhole/reports-workers; do
+            exact="$image:staging-${GITHUB_SHA::12}"
+            docker image inspect "$exact" >/dev/null
+            docker tag "$exact" "$image:staging"
+            test "$(docker image inspect -f '{{.Id}}' "$image:staging")" = "$(docker image inspect -f '{{.Id}}' "$exact")"
+          done
+          rm -rf image-bundle
       - name: Deploy Reports worker staging
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
