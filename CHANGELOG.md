@@ -1,3 +1,7 @@
+## [1.8.6] - 2026-12-01
+
+- Backport hosted exact-image builds, host lease, dedicated runner and SLO telemetry; remove automatic deletion of unrelated branches and per-deploy pruning. Preserve worker runtime verification and existing master business baseline.
+
 # Changelog
 
 ## [1.8.2] - 2026-11-30
