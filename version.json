@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeReportsService",
-  "version": "1.8.2",
-  "ecosystemVersion": "1.152.18",
-  "releaseId": "DH-20261130-PRICING-ALL-IN-DESTINATION",
+  "version": "1.8.3",
+  "ecosystemVersion": "1.160.1",
+  "releaseId": "DH-20261201-DEPLOYMENT-SLO",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261130-PRICING-ALL-IN-DESTINATION"
+  "businessReleaseId": "DH-20261201-DEPLOYMENT-SLO"
 }
