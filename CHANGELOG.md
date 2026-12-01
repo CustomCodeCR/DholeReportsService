@@ -1,3 +1,7 @@
+## [1.8.4] - 2026-12-01
+
+- Route staging/production jobs to dedicated runner pools, coordinate shared host deployment leases and remove per-deploy image pruning. Preserve health checks, migrations and runtime contracts.
+
 ## [1.8.3] - 2026-12-01
 
 - Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Build and validate both images before replacing the worker or API; retain ASP.NET runtime verification. Preserve existing health and migration checks, and record end-to-end 300-second SLO including runner queue when available.
