@@ -1,3 +1,7 @@
+## [1.9.0] - 2026-12-02
+
+- Add opt-in transactional Analytics hints for report templates and content analytics events. No raw report content, URLs, tracking metadata or submissions. Correct Reports publisher source header. Owner reconciliation and CI/staging pending.
+
 ## [1.8.5] - 2026-12-01
 
 - Offload staging image build and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

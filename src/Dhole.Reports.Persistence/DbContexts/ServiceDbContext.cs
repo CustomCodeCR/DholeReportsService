@@ -19,13 +19,35 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         AddRealtimeTemplateInvalidations();
+        AppendAnalyticsChanges();
         return base.SaveChangesAsync(cancellationToken);
     }
 
     public override int SaveChanges()
     {
         AddRealtimeTemplateInvalidations();
+        AppendAnalyticsChanges();
         return base.SaveChanges();
+    }
+
+    private void AppendAnalyticsChanges()
+    {
+        if (!AnalyticsChange.IsEnabled(realtimeConfiguration)) return;
+        ChangeTracker.DetectChanges();
+        foreach (var entry in ChangeTracker.Entries()
+            .Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
+        {
+            var identity = entry.Entity switch
+            {
+                ReportTemplate x => ("template", x.Id),
+                ContentAnalyticsEvent x => ("content-event", x.Id),
+                _ => ("", Guid.Empty)
+            };
+            if (identity.Item2 == Guid.Empty) continue;
+            var action = entry.State == EntityState.Deleted ? "deleted" :
+                entry.State == EntityState.Added ? "created" : "updated";
+            OutboxMessages.Add(AnalyticsChange.Create(identity.Item1,identity.Item2,action,DateTimeOffset.UtcNow));
+        }
     }
 
     private void AddRealtimeTemplateInvalidations()
