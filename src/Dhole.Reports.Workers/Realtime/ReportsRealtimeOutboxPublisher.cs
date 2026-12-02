@@ -19,7 +19,9 @@ public sealed class ReportsRealtimeOutboxPublisher(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!ReportsRealtimeInvalidation.IsEnabled(config))
+        var realtimeEnabled = ReportsRealtimeInvalidation.IsEnabled(config);
+        var analyticsEnabled = AnalyticsChange.IsEnabled(config);
+        if (!realtimeEnabled && !analyticsEnabled)
             return;
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -29,7 +31,8 @@ public sealed class ReportsRealtimeOutboxPublisher(
                 var db = scope.ServiceProvider.GetRequiredService<ServiceDbContext>();
                 var publisher = scope.ServiceProvider.GetRequiredService<IRedisStreamPublisher>();
                 var messages = await db.OutboxMessages
-                    .Where(m => m.EventName == ReportsRealtimeInvalidation.Type &&
+                    .Where(m => ((realtimeEnabled && m.EventName == ReportsRealtimeInvalidation.Type) ||
+                        (analyticsEnabled && m.EventName == AnalyticsChange.EventName)) &&
                         (m.Status == OutboxMessageStatus.Pending ||
                          (m.Status == OutboxMessageStatus.Failed && m.RetryCount < 10)))
                     .OrderBy(m => m.CreatedAtUtc)
@@ -43,13 +46,14 @@ public sealed class ReportsRealtimeOutboxPublisher(
                         var json = JsonSerializer.Deserialize<JsonElement>(message.PayloadJson);
                         await publisher.PublishAsync(new RedisStreamMessage
                         {
-                            StreamName = ReportsRealtimeInvalidation.Stream,
+                            StreamName = message.EventName == AnalyticsChange.EventName
+                                ? AnalyticsChange.ResolveStream(config) : ReportsRealtimeInvalidation.Stream,
                             MessageType = message.EventName,
                             Payload = json,
                             Headers = new Dictionary<string, string>
                             {
                                 ["event_id"] = message.EventId.ToString("D"),
-                                ["source_service"] = "DholeAuditLogsService",
+                                ["source_service"] = message.SourceService,
                                 ["correlation_id"] = message.CorrelationId ?? message.EventId.ToString("D")
                             }
                         }, stoppingToken);
