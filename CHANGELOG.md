@@ -1,3 +1,7 @@
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking candidate: 10 distinct report template and generation endpoint scopes; retain internal service-key contracts and other existing report endpoints. Auth and Web migration required, CI/staging pending.
+
 ## [1.8.5] - 2026-12-01
 
 - Offload staging image build and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

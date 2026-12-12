@@ -36,7 +36,7 @@ public static class ReportTemplateEndpoints
                     isActive),
                 cancellationToken);
             return EndpointResults.FromPaged(result);
-        }).RequireScope(ReportsScopeNames.TemplatesView);
+        }).RequireScope(ReportsScopeNames.TemplateList);
 
         group.MapGet("/by-code/{code}", async (
             string code,
@@ -46,7 +46,7 @@ public static class ReportTemplateEndpoints
         {
             var result = await dispatcher.DispatchAsync(new GetReportTemplateByCodeQuery(code), cancellationToken);
             return EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesView);
+        }).RequireScope(ReportsScopeNames.TemplateByCode);
 
         group.MapGet("/{templateId:guid}", async (
             Guid templateId,
@@ -56,7 +56,7 @@ public static class ReportTemplateEndpoints
         {
             var result = await dispatcher.DispatchAsync(new GetReportTemplateByIdQuery(templateId), cancellationToken);
             return EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesView);
+        }).RequireScope(ReportsScopeNames.TemplateDetail);
 
         group.MapGet("/{templateId:guid}/preview.pdf", async (
             Guid templateId,
@@ -68,7 +68,7 @@ public static class ReportTemplateEndpoints
             return result.IsSuccess
                 ? Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName)
                 : EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesView);
+        }).RequireScope(ReportsScopeNames.TemplatePreview);
 
 
         group.MapPost("/render-preview", async (
@@ -85,7 +85,7 @@ public static class ReportTemplateEndpoints
                     request.Orientation),
                 cancellationToken);
             return ToFileOrError(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesView);
+        }).RequireScope(ReportsScopeNames.TemplateRender);
 
         group.MapPost("/", async (
             CreateReportTemplateRequest request,
@@ -107,7 +107,7 @@ public static class ReportTemplateEndpoints
                     context.GetCurrentUserId()),
                 cancellationToken);
             return EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesCreate);
+        }).RequireScope(ReportsScopeNames.TemplateCreate);
 
         group.MapPut("/{templateId:guid}", async (
             Guid templateId,
@@ -131,7 +131,7 @@ public static class ReportTemplateEndpoints
                     context.GetCurrentUserId()),
                 cancellationToken);
             return EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesUpdate);
+        }).RequireScope(ReportsScopeNames.TemplateEdit);
 
         group.MapDelete("/{templateId:guid}", async (
             Guid templateId,
@@ -142,7 +142,7 @@ public static class ReportTemplateEndpoints
             var result = await dispatcher.DispatchAsync(
                 new DeleteReportTemplateCommand(templateId, context.GetCurrentUserId()), cancellationToken);
             return EndpointResults.FromResult(result, context);
-        }).RequireScope(ReportsScopeNames.TemplatesDelete);
+        }).RequireScope(ReportsScopeNames.TemplateDelete);
 
         group.MapPost("/{templateId:guid}/generate", async (
             Guid templateId,
@@ -155,7 +155,7 @@ public static class ReportTemplateEndpoints
                 new GenerateReportCommand(templateId, request.Format, request.DataJson, request.FileName, request.SheetName),
                 cancellationToken);
             return ToFileOrError(result, context);
-        }).RequireScope(ReportsScopeNames.ReportsGenerate);
+        }).RequireScope(ReportsScopeNames.GenerateById);
 
         group.MapPost("/by-code/{code}/generate", async (
             string code,
@@ -168,7 +168,7 @@ public static class ReportTemplateEndpoints
                 new GenerateReportByCodeCommand(code, request.Format, request.DataJson, request.FileName, request.SheetName),
                 cancellationToken);
             return ToFileOrError(result, context);
-        }).RequireScope(ReportsScopeNames.ReportsGenerate);
+        }).RequireScope(ReportsScopeNames.GenerateByCode);
 
         app.MapPost("/api/internal/reports/templates/{code}/generate", async (
             string code,
