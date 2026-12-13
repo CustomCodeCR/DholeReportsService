@@ -1,3 +1,7 @@
+## [3.0.0] - 2026-12-13 (breaking candidate batch 93)
+
+- Require five independent content analytics read permissions instead of authentication alone. Explicit assignment required; preserve response payloads and analytics event processing. CI/staging pending.
+
 ## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Batch 38: add a dedicated Reports route inventory machine capability to the existing unreleased breaking 2.x candidate. Reject legacy, wildcard-only, conflicting subject, session and impersonation credentials. Coordinate Gateway rollout; preserve report templates, document generation, service-key contracts and realtime.
