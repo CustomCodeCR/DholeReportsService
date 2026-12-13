@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Dhole.Reports.Api.Authorization;
 using Dhole.Reports.Application.Abstractions.Generation;
 using Dhole.Reports.Contracts.Generation;
 
@@ -15,7 +16,7 @@ public static class TabularReportEndpoints
             .WithTags("Tabular Reports")
             .RequireAuthorization();
 
-        group.MapPost("/generate", GenerateAsync);
+        group.MapPost("/generate", GenerateAsync).RequireScope("dhole.reports.tabular.generate");
 
         app.MapPost(
                 "/api/internal/reports/tabular/generate",

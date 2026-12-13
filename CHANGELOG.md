@@ -1,3 +1,7 @@
+## [4.0.0] - 2026-12-13 (candidate batch 94)
+
+- Require independent explicit authorization for authenticated tabular report generation; preserve the separate internal service-key contract. CI and staging pending.
+
 ## [3.0.0] - 2026-12-13 (breaking candidate batch 93)
 
 - Require five independent content analytics read permissions instead of authentication alone. Explicit assignment required; preserve response payloads and analytics event processing. CI/staging pending.
