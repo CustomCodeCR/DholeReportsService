@@ -1,3 +1,7 @@
+## [5.0.0] - 2026-12-13 (candidate batch 95)
+
+- Split internal template, quote-group and tabular generation into three machine capabilities with independent protected credentials; reject shared/default keys and mixed identities. Requires coordinated Pricing deployment and secret provisioning. CI/staging pending.
+
 ## [4.0.0] - 2026-12-13 (candidate batch 94)
 
 - Require independent explicit authorization for authenticated tabular report generation; preserve the separate internal service-key contract. CI and staging pending.

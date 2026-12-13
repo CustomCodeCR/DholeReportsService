@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Dhole.Reports.Api.Authorization;
 using Dhole.Reports.Application.Abstractions.Generation;
@@ -36,7 +34,7 @@ public static class TabularReportEndpoints
         CancellationToken cancellationToken
     )
     {
-        if (!HasValidServiceKey(httpContext, configuration))
+        if (!InternalReportsAuthorization.Allows(httpContext, configuration, InternalReportsOperation.Tabular))
         {
             return Results.Unauthorized();
         }
@@ -114,26 +112,6 @@ public static class TabularReportEndpoints
         }
     }
 
-    private static bool HasValidServiceKey(
-        HttpContext context,
-        IConfiguration configuration
-    )
-    {
-        var expected = configuration["Reports:InternalServiceKey"];
-        var headerName =
-            configuration["Reports:InternalServiceKeyHeader"] ?? "X-Dhole-Service-Key";
-        var provided = context.Request.Headers[headerName].FirstOrDefault();
-
-        if (string.IsNullOrWhiteSpace(expected) || string.IsNullOrWhiteSpace(provided))
-        {
-            return false;
-        }
-
-        var expectedBytes = Encoding.UTF8.GetBytes(expected);
-        var providedBytes = Encoding.UTF8.GetBytes(provided);
-        return expectedBytes.Length == providedBytes.Length
-            && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
-    }
 
     private static IResult BadRequest(
         HttpContext httpContext,

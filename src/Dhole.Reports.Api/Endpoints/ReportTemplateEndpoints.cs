@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using CustomCodeFramework.Core.Pagination;
 using CustomCodeFramework.Cqrs.Dispatching;
 using Dhole.Reports.Api.Authorization;
@@ -178,7 +176,7 @@ public static class ReportTemplateEndpoints
             HttpContext context,
             CancellationToken cancellationToken) =>
         {
-            if (!HasValidServiceKey(context, configuration))
+            if (!InternalReportsAuthorization.Allows(context, configuration, InternalReportsOperation.Template))
                 return Results.Unauthorized();
 
             var result = await dispatcher.DispatchAsync(
@@ -197,7 +195,7 @@ public static class ReportTemplateEndpoints
             HttpContext context,
             CancellationToken cancellationToken) =>
         {
-            if (!HasValidServiceKey(context, configuration))
+            if (!InternalReportsAuthorization.Allows(context, configuration, InternalReportsOperation.QuoteGroup))
                 return Results.Unauthorized();
 
             if (request.Alternatives is null || request.Alternatives.Count is < 2 or > 100)
@@ -247,18 +245,4 @@ public static class ReportTemplateEndpoints
             ? Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName)
             : EndpointResults.FromResult(result, context);
 
-    private static bool HasValidServiceKey(HttpContext context, IConfiguration configuration)
-    {
-        var expected = configuration["Reports:InternalServiceKey"];
-        var headerName = configuration["Reports:InternalServiceKeyHeader"] ?? "X-Dhole-Service-Key";
-        var provided = context.Request.Headers[headerName].FirstOrDefault();
-
-        if (string.IsNullOrWhiteSpace(expected) || string.IsNullOrWhiteSpace(provided))
-            return false;
-
-        var expectedBytes = Encoding.UTF8.GetBytes(expected);
-        var providedBytes = Encoding.UTF8.GetBytes(provided);
-        return expectedBytes.Length == providedBytes.Length
-            && CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
-    }
 }
