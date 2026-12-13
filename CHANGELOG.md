@@ -1,3 +1,7 @@
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 38: add a dedicated Reports route inventory machine capability to the existing unreleased breaking 2.x candidate. Reject legacy, wildcard-only, conflicting subject, session and impersonation credentials. Coordinate Gateway rollout; preserve report templates, document generation, service-key contracts and realtime.
+
 ## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Breaking candidate: 10 distinct report template and generation endpoint scopes; retain internal service-key contracts and other existing report endpoints. Auth and Web migration required, CI/staging pending.
