@@ -1,3 +1,7 @@
+## [5.0.4] - 2026-12-13
+
+- Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
+
 ## [5.0.3] - 2026-12-13
 
 - Use DholeSystem develop infrastructure for staging; validate three distinct shared Reports credentials before replacement and verify the recreated Reports API matches the running Pricing API without printing secrets. Retain deployment lease and exact images. CI and staging pending.
