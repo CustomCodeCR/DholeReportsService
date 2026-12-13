@@ -1,3 +1,7 @@
+## [5.0.3] - 2026-12-13
+
+- Use DholeSystem develop infrastructure for staging; validate three distinct shared Reports credentials before replacement and verify the recreated Reports API matches the running Pricing API without printing secrets. Retain deployment lease and exact images. CI and staging pending.
+
 ## [5.0.2] - 2026-12-13 (reconciliation candidate)
 
 - Retain master exact-image artifact deployment, lease, worker runtime checks, and SLO telemetry. Remove unrelated branch deletion and preserve candidate operation-specific report credentials. CI and coordinated staging pending.
