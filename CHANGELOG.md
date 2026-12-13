@@ -1,3 +1,7 @@
+## [5.0.1] - 2026-12-13 (candidate)
+
+- Align release metadata with coordinated Pricing client authorization candidate. Protected credentials, consumer audit, CI and staging still required.
+
 ## [5.0.0] - 2026-12-13 (candidate batch 95)
 
 - Split internal template, quote-group and tabular generation into three machine capabilities with independent protected credentials; reject shared/default keys and mixed identities. Requires coordinated Pricing deployment and secret provisioning. CI/staging pending.
