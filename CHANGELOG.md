@@ -1,3 +1,35 @@
+## [5.0.2] - 2026-12-13 (reconciliation candidate)
+
+- Retain master exact-image artifact deployment, lease, worker runtime checks, and SLO telemetry. Remove unrelated branch deletion and preserve candidate operation-specific report credentials. CI and coordinated staging pending.
+
+## [5.0.1] - 2026-12-13 (candidate)
+
+- Align release metadata with coordinated Pricing client authorization candidate. Protected credentials, consumer audit, CI and staging still required.
+
+## [5.0.0] - 2026-12-13 (candidate batch 95)
+
+- Split internal template, quote-group and tabular generation into three machine capabilities with independent protected credentials; reject shared/default keys and mixed identities. Requires coordinated Pricing deployment and secret provisioning. CI/staging pending.
+
+## [4.0.0] - 2026-12-13 (candidate batch 94)
+
+- Require independent explicit authorization for authenticated tabular report generation; preserve the separate internal service-key contract. CI and staging pending.
+
+## [3.0.0] - 2026-12-13 (breaking candidate batch 93)
+
+- Require five independent content analytics read permissions instead of authentication alone. Explicit assignment required; preserve response payloads and analytics event processing. CI/staging pending.
+
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 38: add a dedicated Reports route inventory machine capability to the existing unreleased breaking 2.x candidate. Reject legacy, wildcard-only, conflicting subject, session and impersonation credentials. Coordinate Gateway rollout; preserve report templates, document generation, service-key contracts and realtime.
+
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking candidate: 10 distinct report template and generation endpoint scopes; retain internal service-key contracts and other existing report endpoints. Auth and Web migration required, CI/staging pending.
+
+## [1.8.6] - 2026-12-01
+
+- Backport hosted exact-image builds, host lease, dedicated runner and SLO telemetry; remove automatic deletion of unrelated branches and per-deploy pruning. Preserve worker runtime verification and existing master business baseline.
+
 ## [1.8.5] - 2026-12-01
 
 - Offload staging image build and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

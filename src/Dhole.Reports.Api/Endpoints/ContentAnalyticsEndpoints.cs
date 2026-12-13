@@ -1,3 +1,4 @@
+using Dhole.Reports.Api.Authorization;
 using Dhole.Reports.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,11 +14,11 @@ public static class ContentAnalyticsEndpoints
     public static IEndpointRouteBuilder MapContentAnalyticsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/reports/content-analytics").WithTags("Content Analytics").RequireAuthorization();
-        group.MapGet("/summary", SummaryAsync);
-        group.MapGet("/pages", PagesAsync);
-        group.MapGet("/campaigns", CampaignsAsync);
-        group.MapGet("/forms", FormsAsync);
-        group.MapGet("/interactions", InteractionsAsync);
+        group.MapGet("/summary", SummaryAsync).RequireScope("dhole.reports.content-analytics.summary.view");
+        group.MapGet("/pages", PagesAsync).RequireScope("dhole.reports.content-analytics.pages.view");
+        group.MapGet("/campaigns", CampaignsAsync).RequireScope("dhole.reports.content-analytics.campaigns.view");
+        group.MapGet("/forms", FormsAsync).RequireScope("dhole.reports.content-analytics.forms.view");
+        group.MapGet("/interactions", InteractionsAsync).RequireScope("dhole.reports.content-analytics.interactions.view");
         return app;
     }
 
