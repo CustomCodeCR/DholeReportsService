@@ -1,3 +1,7 @@
+## [5.0.5] - 2026-12-14
+
+- Report real Redis consumer and enabled realtime outbox cycle outcomes, including failed events, through the shared worker readiness contract. Reuse native health checks without exposing network ports. CI/staging pending.
+
 ## [5.0.4] - 2026-12-13
 
 - Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
