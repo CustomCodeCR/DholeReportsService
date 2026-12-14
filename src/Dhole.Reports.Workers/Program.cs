@@ -23,5 +23,9 @@ builder.Services.AddCustomCodeRedisStreamHandler<FormSubmittedStreamHandler>();
 builder.Services.AddCustomCodeRedisStreamHandler<InteractionClickedStreamHandler>();
 builder.Services.AddCustomCodeRedisStreamHandler<MeetingRequestedStreamHandler>();
 
+Dhole.WorkerHealth.WorkerReadiness.Install(builder.Services, "reports-workers");
+Dhole.WorkerHealth.StreamReadiness.Install(builder.Services, builder.Configuration);
+if (Dhole.Reports.Persistence.Messaging.ReportsRealtimeInvalidation.IsEnabled(builder.Configuration))
+    Dhole.WorkerHealth.WorkerReadiness.Require("realtime-outbox", 120);
 var host = builder.Build();
 await host.RunAsync();
