@@ -16,6 +16,7 @@ concurrency:
 env:
   DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
+  REPORTS_COMPOSE_OVERRIDE: .dhole-system/scripts/deployment/reports-credentials.compose.yml
   COMPOSE_OVERRIDE: .dhole-system/deploy/docker-compose.staging.yml
   DHOLE_IMAGE_TAG: staging
   DHOLE_NETWORK: dhole-staging
@@ -26,6 +27,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Test isolated Reports credential provisioning
+        run: python3 -m unittest discover -s scripts -p test_provision_reports_credentials.py
       - name: Test staging infrastructure and credential validation
         run: python3 scripts/verify_reports_staging_credentials.py --self-test
       - name: Build and validate Reports worker
@@ -119,12 +122,12 @@ jobs:
       - name: Verify staging server
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config -q
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config -q
       - name: Validate Reports credential mappings before replacement
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config --format json | python3 scripts/verify_reports_staging_credentials.py
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config --format json | python3 scripts/verify_reports_staging_credentials.py
       - name: Download exact image
         uses: actions/download-artifact@v4
         timeout-minutes: 2
@@ -148,22 +151,22 @@ jobs:
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-workers
-          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-workers)"
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-workers
+          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-workers)"
           test -n "$CONTAINER_ID"
           docker exec "$CONTAINER_ID" dotnet --list-runtimes | grep -Eq '^Microsoft\.AspNetCore\.App 10\.'
       - name: Deploy Reports API staging
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-api
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps reports-api reports-workers
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-api
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps reports-api reports-workers
       - name: Verify deployed Reports credentials match Pricing
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          reports="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-api)"
-          pricing="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q pricing-api)"
+          reports="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-api)"
+          pricing="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q pricing-api)"
           test -n "$reports" && test -n "$pricing"
           docker inspect "$reports" "$pricing" | python3 scripts/verify_reports_staging_credentials.py --runtime
       - name: Record 300 second deployment SLO
