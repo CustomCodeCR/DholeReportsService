@@ -1,3 +1,7 @@
+## [5.0.6] - 2026-12-15
+
+- Validate three distinct Reports machine credentials before replacing production containers. Provision only absent keys in the protected production source under an exclusive host deployment lease; preserve existing values and reject reuse, invalid keys and concurrent edits. Verify Reports readiness and runtime mappings before Pricing redeploy. No Analytics changes are authorized for production. Preserve existing public Reports human scope rules until Auth/Gateway are promoted; only machine credentials change, together with previously staged realtime readiness.
+
 ## [1.8.6] - 2026-12-01
 
 - Backport hosted exact-image builds, host lease, dedicated runner and SLO telemetry; remove automatic deletion of unrelated branches and per-deploy pruning. Preserve worker runtime verification and existing master business baseline.

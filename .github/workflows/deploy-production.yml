@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 env:
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
+  REPORTS_COMPOSE_OVERRIDE: .dhole-system/scripts/deployment/reports-credentials.compose.yml
   DHOLE_IMAGE_TAG: latest
   DHOLE_NETWORK: dhole
   COMPOSE_PROJECT: dhole
@@ -24,6 +25,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Test isolated Reports credential provisioning
+        run: python3 -m unittest discover -s scripts -p test_provision_reports_credentials.py
       - name: Build and validate Reports worker
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -31,8 +34,8 @@ jobs:
           set -euo pipefail
           SHA_TAG="${GITHUB_SHA::12}"
           docker build --pull --no-cache --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Reports.Workers/Dockerfile -t dhole/reports-workers:latest -t "dhole/reports-workers:$SHA_TAG" .
-          docker run --rm --entrypoint dotnet dhole/reports-workers:latest --list-runtimes | tee /tmp/reports-worker-runtimes.txt
-          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' /tmp/reports-worker-runtimes.txt
+          docker run --rm --entrypoint dotnet dhole/reports-workers:latest --list-runtimes | tee "$RUNNER_TEMP/reports-worker-runtimes.txt"
+          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' "$RUNNER_TEMP/reports-worker-runtimes.txt"
       - name: Build Reports API
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,8 +61,9 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     needs: build
     runs-on: dhole-production
+    environment: production
     steps:
-      - name: Acquire host deployment lease (shared)
+      - name: Acquire host deployment lease (exclusive)
         timeout-minutes: 3
         shell: bash
         run: |
@@ -78,7 +82,7 @@ jobs:
           (
             trap '' HUP
             exec 9>"$lock_dir/host-infrastructure.lock"
-            flock -s -w 120 9 || exit 1
+            flock -x -w 120 9 || exit 1
             [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]] || exit 1
             touch "$lease_dir/ready"
             while [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]]; do sleep 1; done
@@ -88,7 +92,7 @@ jobs:
           for attempt in $(seq 1 125); do
             if [[ -f "$lease_dir/ready" ]] && kill -0 "$keeper" 2>/dev/null; then
               printf 'DHOLE_DEPLOY_LEASE_PID=%s\nDHOLE_DEPLOY_LEASE_START=%s\nDHOLE_DEPLOY_LEASE_READY=%s\n' "$keeper" "$keeper_start" "$lease_dir/ready" >> "$GITHUB_ENV"
-              echo "Host deployment lease acquired (shared)"
+              echo "Host deployment lease acquired (exclusive)"
               exit 0
             fi
             kill -0 "$keeper" 2>/dev/null || break
@@ -102,6 +106,11 @@ jobs:
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           echo "DHOLE_DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - name: Provision missing production Reports credentials under exclusive lease
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          python3 scripts/provision_reports_credentials.py --source /opt/dhole/.env --staging /opt/dhole/.env.staging --provision-missing
       - name: Load Dhole deployment infrastructure
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
@@ -112,7 +121,14 @@ jobs:
           bash .dhole-system/deploy/prepare-environments.sh /opt/dhole/.env "$RUNNER_TEMP/dhole-env"
           echo "DHOLE_ENV_FILE=$RUNNER_TEMP/dhole-env/.env.production" >> "$GITHUB_ENV"
       - name: Verify production server
-        run: docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" config -q
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config -q
+      - name: Validate Reports credential mappings before replacement
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config --format json | python3 scripts/verify_reports_staging_credentials.py
       - name: Download exact production images
         id: artifact_download
         uses: actions/download-artifact@v4
@@ -150,17 +166,43 @@ jobs:
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-workers
-          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" ps -q reports-workers)"
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-workers
+          CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-workers)"
           test -n "$CONTAINER_ID"
-          docker exec "$CONTAINER_ID" dotnet --list-runtimes | tee /tmp/reports-worker-container-runtimes.txt
-          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' /tmp/reports-worker-container-runtimes.txt
+          docker exec "$CONTAINER_ID" dotnet --list-runtimes | tee "$RUNNER_TEMP/reports-worker-container-runtimes.txt"
+          grep -Eq '^Microsoft\.AspNetCore\.App 10\.' "$RUNNER_TEMP/reports-worker-container-runtimes.txt"
       - name: Deploy Reports API
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-api
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -p "$COMPOSE_PROJECT" ps reports-api reports-workers
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never reports-api
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps reports-api reports-workers
+      - name: Verify Reports API readiness and runtime credentials
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          set -euo pipefail
+          CID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$REPORTS_COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q reports-api)"
+          test -n "$CID"
+          ready=0
+          for attempt in $(seq 1 30); do
+            ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CID")"
+            if [[ -n "$ip" ]] && curl -fsS --max-time 5 "http://$ip:5208/health" >/dev/null; then ready=1; break; fi
+            sleep 3
+          done
+          test "$ready" = 1
+          python3 - "$CID" "$DHOLE_ENV_FILE" "$COMPOSE_FILE" "$COMPOSE_PROJECT" "$REPORTS_COMPOSE_OVERRIDE" <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd() / "scripts"))
+          from verify_reports_staging_credentials import validate, env
+          try:
+              runtime = env(json.loads(subprocess.check_output(["docker", "inspect", sys.argv[1]], stderr=subprocess.DEVNULL))[0])
+              plan = json.loads(subprocess.check_output(["docker", "compose", "--env-file", sys.argv[2], "-f", sys.argv[3], "-f", sys.argv[5], "-p", sys.argv[4], "config", "--format", "json"], stderr=subprocess.DEVNULL))["services"]
+              validate(runtime, [plan[n]["environment"] for n in ("pricing-api", "pricing-workers")])
+          except Exception:
+              raise SystemExit("::error::Reports runtime credentials do not match the planned Pricing configuration (values hidden)")
+          print("Reports API credentials verified; Pricing redeploy required to activate client keys")
+          PY
       - name: Record 300 second deployment SLO
         if: always()
         continue-on-error: true
