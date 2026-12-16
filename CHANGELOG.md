@@ -1,3 +1,7 @@
+## [5.0.7] - 2026-12-15
+
+- Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
+
 ## [5.0.6] - 2026-12-15
 
 - Validate three distinct Reports machine credentials before replacing production containers. Provision only absent keys in the protected production source under an exclusive host deployment lease; preserve existing values and reject reuse, invalid keys and concurrent edits. Verify Reports readiness and runtime mappings before Pricing redeploy. No Analytics changes are authorized for production.
