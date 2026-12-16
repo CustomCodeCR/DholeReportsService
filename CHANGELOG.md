@@ -1,3 +1,7 @@
+## [5.0.6] - 2026-12-15
+
+- Validate three distinct Reports machine credentials before replacing production containers. Provision only absent keys in the protected production source under an exclusive host deployment lease; preserve existing values and reject reuse, invalid keys and concurrent edits. Verify Reports readiness and runtime mappings before Pricing redeploy. No Analytics changes are authorized for production.
+
 ## [5.0.5] - 2026-12-14
 
 - Report real Redis consumer and enabled realtime outbox cycle outcomes, including failed events, through the shared worker readiness contract. Reuse native health checks without exposing network ports. CI/staging pending.
