@@ -14,7 +14,7 @@ public static class TabularReportEndpoints
             .WithTags("Tabular Reports")
             .RequireAuthorization();
 
-        group.MapPost("/generate", GenerateAsync).RequireScope("dhole.reports.tabular.generate");
+        group.MapPost("/generate", GenerateAsync);
 
         app.MapPost(
                 "/api/internal/reports/tabular/generate",
@@ -111,7 +111,6 @@ public static class TabularReportEndpoints
             );
         }
     }
-
 
     private static IResult BadRequest(
         HttpContext httpContext,
