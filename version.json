@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeReportsService",
-  "version": "1.8.6",
-  "ecosystemVersion": "1.162.5",
-  "releaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER",
-  "releaseStatus": "master-candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER"
+  "version": "5.0.6",
+  "ecosystemVersion": "7.9.4",
+  "releaseId": "DH-20261215-REPORTS-DEPLOY-RECOVERY-794",
+  "releaseStatus": "candidate-ci-staging-pending",
+  "businessReleaseId": "DH-20261215-REPORTS-DEPLOY-RECOVERY-794"
 }
